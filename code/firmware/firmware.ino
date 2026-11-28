@@ -1,5 +1,5 @@
 /*
- * ResumeCard smoke test — ATtiny2313A + 25x WS2812B
+ * ResumeCard smoke test — ATtiny2313A + 25x WS2812B-HS01/W
  *
  * Requires:
  *   - Pinout adapter (board U1 pad order is shifted vs datasheet)
@@ -8,6 +8,10 @@
  *
  * DIN is PA0 (datasheet pin 5) after the adapter.
  * Frame order is GRB. Brightness kept low for USB current.
+ *
+ * WS2812B-HS01/W @ 5 V / 8 MHz (1 cycle = 125 ns):
+ *   T0H 220–380 ns | T1H 580 ns–1 µs
+ *   T0L/T1L 580 ns–1 µs | RES ≥ 280 µs
  */
 
 #include <Arduino.h>
@@ -21,8 +25,8 @@
 /* Dim smoke-test level (~10%). Raise carefully — 25 LEDs at full white is ~1.5 A. */
 #define SMOKE_LEVEL 28
 
-/* WS2812 latch / reset: >50 us. 640 cycles @ 8 MHz = 80 us. */
-#define RESET_CYCLES 640
+/* HS01/W reset / latch: ≥280 µs. 2400 cycles @ 8 MHz = 300 µs. */
+#define RESET_CYCLES 2400
 
 static uint8_t leds[NUM_LEDS][3];
 
@@ -92,20 +96,21 @@ static void smoke_pattern(uint8_t step)
 }
 
 /*
- * WS2812 bitbang @ 8 MHz on PORTA0.
+ * WS2812B-HS01/W bitbang @ 8 MHz on PORTA0.
  *
  * Structure (critical):
  *   sbi HIGH
- *   if bit==0 -> cbi immediately          (short T0H)
- *   if bit==1 -> wait a few cycles, cbi   (long T1H)
+ *   sbrc skips the following rjmp when bit7 is 0 → fall early (T0H)
+ *   else take long-high path (T1H)
  *
  * Do NOT express this as C if/else around PORTA |= — GCC will hoist sbi
  * before the branch and stretch T0H until 0-bits look like 1-bits.
  *
- * Approximate highs at 8 MHz (1 cyc = 0.125 us):
- *   0: sbi(2) + sbrc fall-through(1) + cbi start  ≈ 0.35–0.5 us
- *   1: sbi(2) + sbrc skip(2) + rjmp.+0(2) + nop(1) + cbi ≈ 0.8–1.0 us
- * Low time is filled by path padding + loop overhead; WS2812 tolerates longer lows.
+ * Tuned for HS01/W @ 8 MHz:
+ *   0: sbi(2) + sbrc fall-through(1) + cbi ≈ ≤380 ns T0H target
+ *      then short pad + loop ≈ 580 ns–1 µs T0L
+ *   1: sbi + sbrc + rjmp + 1 nop + cbi ≈ 0.75–0.9 µs T1H
+ *      then loop ≈ ≥580 ns T1L
  */
 static void ws2812_send_byte(uint8_t data)
 {
@@ -113,19 +118,16 @@ static void ws2812_send_byte(uint8_t data)
         "ldi  r25, 8              \n" /* 8 bits MSB first */
         "1:                       \n"
         "sbi  %[port], %[pin]     \n" /* HIGH */
-        "sbrc %[data], 7          \n" /* skip rjmp if bit7 set */
+        "sbrc %[data], 7          \n" /* skip next if bit7 == 0 */
         "rjmp 2f                  \n" /* bit == 1 */
-        /* ---- bit 0: fall early ---- */
+        /* ---- bit 0: fall immediately (keep T0H ≤ 380 ns) ---- */
         "cbi  %[port], %[pin]     \n"
-        "rjmp .+0                 \n" /* T0L pad */
-        "nop                      \n"
-        "rjmp 3f                  \n"
-        /* ---- bit 1: stretch high ---- */
+        "rjmp 3f                  \n" /* T0L: + loop tail ≈ 0.75 µs */
+        /* ---- bit 1: one nop stretch, stay ≤ 1 µs T1H ---- */
         "2:                       \n"
-        "rjmp .+0                 \n"
         "nop                      \n"
         "cbi  %[port], %[pin]     \n"
-        "nop                      \n" /* T1L pad (loop also adds low time) */
+        "nop                      \n" /* T1L pad; loop adds the rest */
         "3:                       \n"
         "lsl  %[data]             \n"
         "dec  r25                 \n"
