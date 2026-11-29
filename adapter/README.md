@@ -26,12 +26,29 @@ Full table: [`pin_map.csv`](pin_map.csv).
 
 ## Board layout
 
-Side-by-side DIP-20 footprints on one 2-layer PCB:
+**Footprint (both sides):** `Package_DIP:DIP-20_W7.62mm` — the DIP *land pattern*, not a PinHeader and not a Socket library part. That is the correct adapter footprint: plated holes on **2.54 × 7.62 mm** so you can solder machine/DIP pins (board side) and the ATtiny2313A (MCU side).
 
-- **J_BOARD** — plugs into ResumeCard `U1` (use a DIP socket on the main board, or solder long male headers into `J_BOARD` and mate carefully)
-- **U_MCU** — solder the **ATtiny2313A** here (or a machined DIP socket)
+Side-by-side on one 2-layer PCB:
+
+- **J1 / J_BOARD** — DIP-20 pads → solder male DIP/machine pins pointing down into ResumeCard `U1`
+- **U1 / U_MCU** — DIP-20 pads → solder the **ATtiny2313A** (notch = pin 1)
 
 Silkscreen marks `BOARD →` / `← MCU`, pin 1 notches, and `GND` / `VCC`.
+
+### Why not nest them like the compact zip?
+
+A nested / interleaved layout (board row, MCU row, board row, MCU row) only stays “tight” if one of the DIP widths is wrong. The uploaded adapter used **~7.2 mm** (board) and **~6.7 mm** (MCU) so the columns could sit ~3.0–3.5 mm apart — that will not mate with U1 or a real 2313A.
+
+With both rows at real **7.62 mm**, the closest nest is a **3.81 mm** X offset:
+
+| Column | X (mm) | Role |
+| ---: | ---: | --- |
+| 1 | 0.00 | Board left |
+| 2 | 3.81 | MCU left |
+| 3 | 7.62 | Board right |
+| 4 | 11.43 | MCU right |
+
+That is as close as valid DIP geometry allows. Even then the MCU plastic body sits over the board’s right-hand pin row (pads under the chip), so assembly/rework is poor. **Side-by-side** (this repo) keeps both footprints correct and buildable.
 
 ## Recommended MCU
 
@@ -40,8 +57,8 @@ Silkscreen marks `BOARD →` / `← MCU`, pin 1 notches, and `GND` / `VCC`.
 ## Assembly
 
 1. On ResumeCard, fit a **DIP-20 socket** in `U1` if the MCU is not already hard-soldered the wrong way.
-2. Solder the ATtiny2313A (or a socket) into **U_MCU** on this adapter — notch matches silkscreen pin 1.
-3. Solder **male pin headers** into **J_BOARD**, pins pointing down to plug into ResumeCard’s U1 socket.
+2. Solder the ATtiny2313A into **U_MCU** on this adapter — notch matches silkscreen pin 1.
+3. Solder **male DIP / machine pins** into **J_BOARD**, pins pointing down to plug into ResumeCard’s U1 socket.
 4. Plug adapter `J_BOARD` into ResumeCard `U1`.
 5. Flash via the main board ISP header as usual.
 
