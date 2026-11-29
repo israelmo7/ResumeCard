@@ -18,9 +18,12 @@ PAD_R = 0.8
 DRILL_R = 0.4
 TRACE_W = 0.35
 
-# Placement on board
-BOARD_ORIGIN = (8.0, 6.0)  # J_BOARD pin 1
-MCU_ORIGIN = (28.0, 6.0)  # U_MCU pin 1
+# Nested / interleaved placement (same idea as the compact adapter zip):
+# both footprints stay true DIP-20 (7.62 mm row pitch); MCU is shifted by
+# ROW/2 so columns are board-L, MCU-L, board-R, MCU-R at 3.81 mm gaps.
+# Fix vs the zip: do not shrink either row pitch — only nudge the outer columns.
+BOARD_ORIGIN = (5.0, 5.0)  # J_BOARD pin 1
+MCU_ORIGIN = (BOARD_ORIGIN[0] + ROW / 2.0, BOARD_ORIGIN[1])  # U_MCU pin 1
 EDGE_MARGIN = 2.0
 
 
@@ -85,16 +88,16 @@ def draw_line(x1: float, y1: float, x2: float, y2: float, aper: str = "D11") -> 
 
 
 def route_points(board_pin: int, mcu_pin: int) -> list[tuple[float, float]]:
-    """Simple 3-segment Manhattan-ish route between board pad and MCU pad."""
+    """Short jog between nested DIP pads (columns are only ROW/2 apart)."""
     bx = BOARD_ORIGIN[0] + dip_local(board_pin)[0]
     by = BOARD_ORIGIN[1] + dip_local(board_pin)[1]
     mx = MCU_ORIGIN[0] + dip_local(mcu_pin)[0]
     my = MCU_ORIGIN[1] + dip_local(mcu_pin)[1]
-    # Mid channel between footprints
-    mid_x = (BOARD_ORIGIN[0] + ROW + MCU_ORIGIN[0]) / 2.0
-    # Stagger mid Y slightly by pin to reduce overlap
-    stagger = ((mcu_pin - 1) % 10) * 0.15
-    mid_y = (by + my) / 2.0 + (stagger if mcu_pin <= 10 else -stagger)
+    if abs(by - my) < 0.01:
+        return [(bx, by), (mx, my)]
+    # Stagger the horizontal run slightly so parallel nets don't stack
+    stagger = ((mcu_pin - 1) % 10) * 0.12
+    mid_x = (bx + mx) / 2.0 + (stagger if mcu_pin % 2 else -stagger)
     return [(bx, by), (mid_x, by), (mid_x, my), (mx, my)]
 
 
@@ -134,20 +137,20 @@ def write_mask(path: Path, layer_name: str) -> None:
 def write_silk(path: Path) -> None:
     lines = gerber_header("Legend,Top")
     xmin, ymin, xmax, ymax = board_outline()
-    # Labels as simple line glyphs (approximate boxes + tick for pin 1)
-    # Board pin1 marker
     bx, by = BOARD_ORIGIN
     mx, my = MCU_ORIGIN
+    # Pin-1 ticks for each footprint
     lines.extend(draw_line(bx - 1.2, by - 1.2, bx + 1.2, by - 1.2, "D12"))
     lines.extend(draw_line(mx - 1.2, my - 1.2, mx + 1.2, my - 1.2, "D12"))
-    # Outline notches (pin 1 side)
-    lines.extend(draw_line(bx - 1.5, by - 2.0, bx + ROW + 1.5, by - 2.0, "D12"))
-    lines.extend(draw_line(mx - 1.5, my - 2.0, mx + ROW + 1.5, my - 2.0, "D12"))
-    # Vertical separators / body outline hints
-    lines.extend(draw_line(bx - 1.5, by - 2.0, bx - 1.5, by + 9 * PITCH + 2.0, "D12"))
-    lines.extend(draw_line(bx + ROW + 1.5, by - 2.0, bx + ROW + 1.5, by + 9 * PITCH + 2.0, "D12"))
-    lines.extend(draw_line(mx - 1.5, my - 2.0, mx - 1.5, my + 9 * PITCH + 2.0, "D12"))
-    lines.extend(draw_line(mx + ROW + 1.5, my - 2.0, mx + ROW + 1.5, my + 9 * PITCH + 2.0, "D12"))
+    # Outer courtyard of the nested pair (board left → MCU right)
+    left = bx - 1.5
+    right = mx + ROW + 1.5
+    top = by - 2.0
+    bot = by + 9 * PITCH + 2.0
+    lines.extend(draw_line(left, top, right, top, "D12"))
+    lines.extend(draw_line(right, top, right, bot, "D12"))
+    lines.extend(draw_line(right, bot, left, bot, "D12"))
+    lines.extend(draw_line(left, bot, left, top, "D12"))
     # Board edge
     lines.extend(draw_line(xmin, ymin, xmax, ymin, "D12"))
     lines.extend(draw_line(xmax, ymin, xmax, ymax, "D12"))
@@ -229,18 +232,24 @@ def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
         cls = "trace" if mcu % 2 else "traceb"
         parts.append(f'<path class="{cls}" d="{d}"/>')
 
-    for label, origin in (("BOARD", BOARD_ORIGIN), ("MCU", MCU_ORIGIN)):
+    for label, origin, color in (
+        ("BOARD", BOARD_ORIGIN, "#c9a227"),
+        ("MCU", MCU_ORIGIN, "#5dade2"),
+    ):
         for pin in range(1, 21):
             lx, ly = dip_local(pin)
             cx, cy = tx(origin[0] + lx, origin[1] + ly)
-            parts.append(f'<circle class="pad" cx="{cx:.1f}" cy="{cy:.1f}" r="{PAD_R * scale:.1f}"/>')
-            parts.append(f'<text x="{cx + 6:.1f}" y="{cy + 3:.1f}">{pin}</text>')
-        ox, oy = tx(origin[0] + ROW / 2, origin[1] - 3.2)
-        parts.append(f'<text x="{ox:.1f}" y="{oy:.1f}" text-anchor="middle">{label}</text>')
+            parts.append(
+                f'<circle class="pad" cx="{cx:.1f}" cy="{cy:.1f}" r="{PAD_R * scale:.1f}" '
+                f'style="fill:{color}"/>'
+            )
+            parts.append(f'<text x="{cx + 5:.1f}" y="{cy + 3:.1f}">{pin}</text>')
+    ox, oy = tx((BOARD_ORIGIN[0] + MCU_ORIGIN[0] + ROW) / 2, BOARD_ORIGIN[1] - 3.2)
+    parts.append(f'<text x="{ox:.1f}" y="{oy:.1f}" text-anchor="middle">BOARD (gold) nested with MCU (blue)</text>')
 
     parts.append(
         f'<text x="{(x0 + x1) / 2:.1f}" y="{y1 - 4:.1f}" text-anchor="middle">'
-        "ResumeCard MCU adapter — orange F.Cu / blue B.Cu</text>"
+        "ResumeCard MCU adapter — nested DIP-20 · orange F.Cu / blue B.Cu</text>"
     )
     parts.append("</svg>")
     path.write_text("\n".join(parts) + "\n")
@@ -400,15 +409,15 @@ def write_kicad_pcb(path: Path, rows: list[dict[str, str]]) -> None:
 \t\t(fill none)
 \t\t(layer "Edge.Cuts")
 \t)
-\t(gr_text "BOARD ->"
-\t\t(at {BOARD_ORIGIN[0] + ROW / 2:.3f} {BOARD_ORIGIN[1] - 3.5:.3f})
+\t(gr_text "BOARD+MCU nested DIP-20"
+\t\t(at {(BOARD_ORIGIN[0] + MCU_ORIGIN[0] + ROW) / 2:.3f} {BOARD_ORIGIN[1] - 3.5:.3f})
 \t\t(layer "F.SilkS")
-\t\t(effects (font (size 1.2 1.2) (thickness 0.18)))
+\t\t(effects (font (size 1.0 1.0) (thickness 0.15)))
 \t)
-\t(gr_text "<- MCU 2313A"
-\t\t(at {MCU_ORIGIN[0] + ROW / 2:.3f} {MCU_ORIGIN[1] - 3.5:.3f})
+\t(gr_text "J1=board  U1=2313A"
+\t\t(at {(BOARD_ORIGIN[0] + MCU_ORIGIN[0] + ROW) / 2:.3f} {BOARD_ORIGIN[1] + 9 * PITCH + 3.5:.3f})
 \t\t(layer "F.SilkS")
-\t\t(effects (font (size 1.2 1.2) (thickness 0.18)))
+\t\t(effects (font (size 0.9 0.9) (thickness 0.12)))
 \t)
 )
 """
