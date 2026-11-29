@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="139" height="231" viewBox="0 0 139.4 230.9">
-<style>text{font-family:monospace;font-size:9px;fill:#222} .pad{fill:#c9a227;stroke:#333;stroke-width:0.5}.trace{fill:none;stroke:#d35400;stroke-width:1.2;opacity:0.85}.traceb{fill:none;stroke:#2980b9;stroke-width:1.2;opacity:0.85}.edge{fill:#e8f5e9;stroke:#1b5e20;stroke-width:1.5}</style>
+<style>text{font-family:monospace;font-size:9px;fill:#222} .pad{stroke:#333;stroke-width:0.5}.trace{fill:none;stroke:#d35400;stroke-width:1.2;opacity:0.85}.traceb{fill:none;stroke:#2980b9;stroke-width:1.2;opacity:0.85}.edge{fill:#e8f5e9;stroke:#1b5e20;stroke-width:1.5}</style>
 <rect class="edge" x="0.0" y="0.0" width="139.44" height="230.88" rx="2"/>
 <path class="trace" d="M 85.0 44.3 L 69.7 44.3 L 69.7 24.0 L 54.5 24.0"/>
 <path class="traceb" d="M 85.0 24.0 L 68.8 24.0 L 68.8 44.3 L 54.5 44.3"/>

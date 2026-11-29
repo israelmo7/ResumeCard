@@ -31,7 +31,7 @@
 			(at 25.4 35.559999999999995 0)
 			(effects (font (size 1.27 1.27)) (justify left bottom))
 		)
-		(text "See pin_map.csv for connections"
+		(text "Pin map: adapter/scripts/generate_adapter.py (PIN_MAP)"
 			(exclude_from_sim no)
 			(at 25.4 40.63999999999999 0)
 			(effects (font (size 1.27 1.27)) (justify left bottom))

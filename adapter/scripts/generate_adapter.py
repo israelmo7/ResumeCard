@@ -1,30 +1,84 @@
 #!/usr/bin/env python3
-"""Generate ResumeCard ATtiny2313A pin-remap adapter Gerbers, drill, SVG, and KiCad PCB."""
+"""ResumeCard ATtiny2313A pin-remap adapter — single source of truth.
+
+All geometry, pad sizes, and the MCU↔board pin map live in this file.
+Run it to regenerate gerbers, drill, KiCad sources, preview SVG, pinout
+compare SVG, and pin_map.csv (export only).
+
+    python3 adapter/scripts/generate_adapter.py
+"""
 
 from __future__ import annotations
 
-import csv
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROD = ROOT / "production"
-PIN_MAP = ROOT / "pin_map.csv"
 
-# DIP-20 geometry (mm), pin 1 at local (0,0), left column down, right column up
-PITCH = 2.54
-ROW = 7.62
-PAD_R = 0.8
-DRILL_R = 0.4
+# ---------------------------------------------------------------------------
+# DIP-20 geometry (mm)
+# Pin 1 at local (0, 0); left column down pins 1–10; right column up 11–20.
+# ---------------------------------------------------------------------------
+PITCH = 2.54          # pin pitch along each row
+ROW = 7.62            # row spacing (0.3") — both board and MCU must use this
+PAD_DIA = 1.6         # copper pad diameter
+PAD_R = PAD_DIA / 2.0
+DRILL_DIA = 0.8       # plated hole
+MASK_DIA = 1.7        # soldermask opening
 TRACE_W = 0.35
-
-# Nested / interleaved placement (same idea as the compact adapter zip):
-# both footprints stay true DIP-20 (7.62 mm row pitch); MCU is shifted by
-# ROW/2 so columns are board-L, MCU-L, board-R, MCU-R at 3.81 mm gaps.
-# Fix vs the zip: do not shrink either row pitch — only nudge the outer columns.
-BOARD_ORIGIN = (5.0, 5.0)  # J_BOARD pin 1
-MCU_ORIGIN = (BOARD_ORIGIN[0] + ROW / 2.0, BOARD_ORIGIN[1])  # U_MCU pin 1
+SILK_W = 0.15
+EDGE_W = 0.10
+BOARD_THICKNESS = 1.6
 EDGE_MARGIN = 2.0
+
+# Nested / interleaved placement (compact adapter style):
+# columns = board-L, MCU-L, board-R, MCU-R at ROW/2 = 3.81 mm gaps.
+# Both footprints keep true 7.62 mm row pitch — only the outer columns move.
+BOARD_ORIGIN = (5.0, 5.0)  # J1 / board side, pin 1
+MCU_ORIGIN = (BOARD_ORIGIN[0] + ROW / 2.0, BOARD_ORIGIN[1])  # U1 / MCU, pin 1
+
+FOOTPRINT = "Package_DIP:DIP-20_W7.62mm"
+
+# ---------------------------------------------------------------------------
+# Pin remap — ATtiny2313A datasheet pin → ResumeCard U1 pad (2-pin shift)
+# (signal, mcu_pin, board_u1_pad, mcu_pin_name, board_net)
+# ---------------------------------------------------------------------------
+PIN_MAP: list[tuple[str, int, int, str, str]] = [
+    ("RESET", 1, 19, "PA2/~RESET", "~RST"),
+    ("RXD", 2, 20, "PD0/RXD", "RXD"),
+    ("TXD", 3, 1, "PD1/TXD", "TXD"),
+    ("BTN", 4, 2, "PA1/XTAL2", "BTN"),
+    ("DIN", 5, 3, "PA0/XTAL1", "DIN"),
+    ("R1", 6, 4, "PD2", "R1"),
+    ("R2", 7, 5, "PD3", "R2"),
+    ("R3", 8, 6, "PD4", "R3"),
+    ("R4", 9, 7, "PD5", "R4"),
+    ("GND", 10, 8, "GND", "GND"),
+    ("R5", 11, 9, "PD6", "R5"),
+    ("C5", 12, 10, "PB0", "C5"),
+    ("C4", 13, 11, "PB1", "C4"),
+    ("C3", 14, 12, "PB2", "C3"),
+    ("C2", 15, 13, "PB3", "C2"),
+    ("C1", 16, 14, "PB4", "C1"),
+    ("MOSI", 17, 15, "PB5/MOSI", "MOSI"),
+    ("MISO", 18, 16, "PB6/MISO", "MISO"),
+    ("SCK", 19, 17, "PB7/SCK", "SCK"),
+    ("VCC", 20, 18, "VCC", "PWR"),
+]
+
+
+def rows() -> list[dict[str, str | int]]:
+    return [
+        {
+            "signal": signal,
+            "mcu_pin_attiny2313a": mcu,
+            "board_u1_pad": board,
+            "mcu_pin_name": mcu_name,
+            "board_net": board_net,
+        }
+        for signal, mcu, board, mcu_name, board_net in PIN_MAP
+    ]
 
 
 def dip_local(pin: int) -> tuple[float, float]:
@@ -33,11 +87,6 @@ def dip_local(pin: int) -> tuple[float, float]:
     if pin <= 10:
         return (0.0, (pin - 1) * PITCH)
     return (ROW, (20 - pin) * PITCH)
-
-
-def load_map() -> list[dict[str, str]]:
-    with PIN_MAP.open(newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def board_outline() -> tuple[float, float, float, float]:
@@ -69,9 +118,9 @@ def gerber_header(name: str) -> list[str]:
         "%MOMM*%",
         "%LPD*%",
         "G01*",
-        "%ADD10C,1.600000*%",  # pad flash
-        "%ADD11C,0.350000*%",  # trace
-        "%ADD12C,0.150000*%",  # silk
+        f"%ADD10C,{PAD_DIA:.6f}*%",
+        f"%ADD11C,{TRACE_W:.6f}*%",
+        f"%ADD12C,{SILK_W:.6f}*%",
     ]
 
 
@@ -95,24 +144,21 @@ def route_points(board_pin: int, mcu_pin: int) -> list[tuple[float, float]]:
     my = MCU_ORIGIN[1] + dip_local(mcu_pin)[1]
     if abs(by - my) < 0.01:
         return [(bx, by), (mx, my)]
-    # Stagger the horizontal run slightly so parallel nets don't stack
     stagger = ((mcu_pin - 1) % 10) * 0.12
     mid_x = (bx + mx) / 2.0 + (stagger if mcu_pin % 2 else -stagger)
     return [(bx, by), (mid_x, by), (mid_x, my), (mx, my)]
 
 
-def write_copper(path: Path, rows: list[dict[str, str]], layer_name: str, use_front_routes: bool) -> None:
+def write_copper(path: Path, pin_rows: list[dict], layer_name: str, use_front_routes: bool) -> None:
     lines = gerber_header(layer_name)
-    # Pads
     for origin in (BOARD_ORIGIN, MCU_ORIGIN):
         for pin in range(1, 21):
             lx, ly = dip_local(pin)
             lines.append(flash_pad(origin[0] + lx, origin[1] + ly))
-    # Routes: odd MCU pins on F.Cu, even on B.Cu to reduce crossings
-    for row in rows:
+    for row in pin_rows:
         mcu = int(row["mcu_pin_attiny2313a"])
         board = int(row["board_u1_pad"])
-        front = (mcu % 2 == 1)
+        front = mcu % 2 == 1
         if front != use_front_routes:
             continue
         pts = route_points(board, mcu)
@@ -124,8 +170,7 @@ def write_copper(path: Path, rows: list[dict[str, str]], layer_name: str, use_fr
 
 def write_mask(path: Path, layer_name: str) -> None:
     lines = gerber_header(layer_name)
-    # Slightly larger mask openings
-    lines[6] = "%ADD10C,1.700000*%"
+    lines[6] = f"%ADD10C,{MASK_DIA:.6f}*%"
     for origin in (BOARD_ORIGIN, MCU_ORIGIN):
         for pin in range(1, 21):
             lx, ly = dip_local(pin)
@@ -139,10 +184,8 @@ def write_silk(path: Path) -> None:
     xmin, ymin, xmax, ymax = board_outline()
     bx, by = BOARD_ORIGIN
     mx, my = MCU_ORIGIN
-    # Pin-1 ticks for each footprint
     lines.extend(draw_line(bx - 1.2, by - 1.2, bx + 1.2, by - 1.2, "D12"))
     lines.extend(draw_line(mx - 1.2, my - 1.2, mx + 1.2, my - 1.2, "D12"))
-    # Outer courtyard of the nested pair (board left → MCU right)
     left = bx - 1.5
     right = mx + ROW + 1.5
     top = by - 2.0
@@ -151,7 +194,6 @@ def write_silk(path: Path) -> None:
     lines.extend(draw_line(right, top, right, bot, "D12"))
     lines.extend(draw_line(right, bot, left, bot, "D12"))
     lines.extend(draw_line(left, bot, left, top, "D12"))
-    # Board edge
     lines.extend(draw_line(xmin, ymin, xmax, ymin, "D12"))
     lines.extend(draw_line(xmax, ymin, xmax, ymax, "D12"))
     lines.extend(draw_line(xmax, ymax, xmin, ymax, "D12"))
@@ -169,7 +211,7 @@ def write_edge(path: Path) -> None:
         "%MOMM*%",
         "%LPD*%",
         "G01*",
-        "%ADD13C,0.100000*%",
+        f"%ADD13C,{EDGE_W:.6f}*%",
         "D13*",
         f"X{fmt(xmin)}Y{fmt(ymin)}D02*",
         f"X{fmt(xmax)}Y{fmt(ymin)}D01*",
@@ -188,7 +230,7 @@ def write_drill(path: Path) -> None:
         "; FORMAT={-:-/ absolute / metric / decimal}",
         "FMAT,2",
         "METRIC",
-        "T1C0.800",
+        f"T1C{DRILL_DIA:.3f}",
         "%",
         "G90",
         "G05",
@@ -204,7 +246,7 @@ def write_drill(path: Path) -> None:
     path.write_text("\n".join(lines) + "\n")
 
 
-def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
+def write_svg(path: Path, pin_rows: list[dict]) -> None:
     xmin, ymin, xmax, ymax = board_outline()
     w, h = xmax - xmin, ymax - ymin
     scale = 8.0
@@ -215,7 +257,7 @@ def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w * scale:.0f}" height="{h * scale:.0f}" '
         f'viewBox="0 0 {w * scale:.1f} {h * scale:.1f}">',
-        "<style>text{font-family:monospace;font-size:9px;fill:#222} .pad{fill:#c9a227;stroke:#333;stroke-width:0.5}"
+        "<style>text{font-family:monospace;font-size:9px;fill:#222} .pad{stroke:#333;stroke-width:0.5}"
         ".trace{fill:none;stroke:#d35400;stroke-width:1.2;opacity:0.85}"
         ".traceb{fill:none;stroke:#2980b9;stroke-width:1.2;opacity:0.85}"
         ".edge{fill:#e8f5e9;stroke:#1b5e20;stroke-width:1.5}</style>",
@@ -224,7 +266,7 @@ def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
     x1, y1 = tx(xmax, ymax)
     parts.append(f'<rect class="edge" x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="2"/>')
 
-    for row in rows:
+    for row in pin_rows:
         mcu = int(row["mcu_pin_attiny2313a"])
         board = int(row["board_u1_pad"])
         pts = route_points(board, mcu)
@@ -232,10 +274,7 @@ def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
         cls = "trace" if mcu % 2 else "traceb"
         parts.append(f'<path class="{cls}" d="{d}"/>')
 
-    for label, origin, color in (
-        ("BOARD", BOARD_ORIGIN, "#c9a227"),
-        ("MCU", MCU_ORIGIN, "#5dade2"),
-    ):
+    for origin, color in ((BOARD_ORIGIN, "#c9a227"), (MCU_ORIGIN, "#5dade2")):
         for pin in range(1, 21):
             lx, ly = dip_local(pin)
             cx, cy = tx(origin[0] + lx, origin[1] + ly)
@@ -245,8 +284,10 @@ def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
             )
             parts.append(f'<text x="{cx + 5:.1f}" y="{cy + 3:.1f}">{pin}</text>')
     ox, oy = tx((BOARD_ORIGIN[0] + MCU_ORIGIN[0] + ROW) / 2, BOARD_ORIGIN[1] - 3.2)
-    parts.append(f'<text x="{ox:.1f}" y="{oy:.1f}" text-anchor="middle">BOARD (gold) nested with MCU (blue)</text>')
-
+    parts.append(
+        f'<text x="{ox:.1f}" y="{oy:.1f}" text-anchor="middle">'
+        "BOARD (gold) nested with MCU (blue)</text>"
+    )
     parts.append(
         f'<text x="{(x0 + x1) / 2:.1f}" y="{y1 - 4:.1f}" text-anchor="middle">'
         "ResumeCard MCU adapter — nested DIP-20 · orange F.Cu / blue B.Cu</text>"
@@ -255,16 +296,18 @@ def write_svg(path: Path, rows: list[dict[str, str]]) -> None:
     path.write_text("\n".join(parts) + "\n")
 
 
-def write_kicad_pcb(path: Path, rows: list[dict[str, str]]) -> None:
-    """Minimal KiCad 8/9 PCB the user can open and re-route if desired."""
+def write_kicad_pcb(path: Path, pin_rows: list[dict]) -> None:
     xmin, ymin, xmax, ymax = board_outline()
-    nets = []
-    for i, row in enumerate(rows, start=1):
-        nets.append(f'\t(net {i} "{row["signal"]}")')
+    nets = [f'\t(net {i} "{row["signal"]}")' for i, row in enumerate(pin_rows, start=1)]
+    signal_to_net = {row["signal"]: i for i, row in enumerate(pin_rows, start=1)}
+    mcu_pin_net = {int(r["mcu_pin_attiny2313a"]): signal_to_net[r["signal"]] for r in pin_rows}
+    board_pin_net = {int(r["board_u1_pad"]): signal_to_net[r["signal"]] for r in pin_rows}
 
-    signal_to_net = {row["signal"]: i for i, row in enumerate(rows, start=1)}
-    mcu_pin_net = {int(r["mcu_pin_attiny2313a"]): signal_to_net[r["signal"]] for r in rows}
-    board_pin_net = {int(r["board_u1_pad"]): signal_to_net[r["signal"]] for r in rows}
+    def uuid_for(ref: str) -> str:
+        return {
+            "J1": "aaaaaaaa-bbbb-cccc-ddd1-000000000001",
+            "U1": "aaaaaaaa-bbbb-cccc-ddd1-000000000002",
+        }[ref]
 
     def fp_clean(ref: str, value: str, origin: tuple[float, float], which: str) -> str:
         pads = []
@@ -272,33 +315,33 @@ def write_kicad_pcb(path: Path, rows: list[dict[str, str]]) -> None:
             lx, ly = dip_local(pin)
             if which == "mcu":
                 net_i = mcu_pin_net[pin]
-                sig = next(r["signal"] for r in rows if int(r["mcu_pin_attiny2313a"]) == pin)
+                sig = next(r["signal"] for r in pin_rows if int(r["mcu_pin_attiny2313a"]) == pin)
             else:
                 net_i = board_pin_net[pin]
-                sig = next(r["signal"] for r in rows if int(r["board_u1_pad"]) == pin)
+                sig = next(r["signal"] for r in pin_rows if int(r["board_u1_pad"]) == pin)
             shape = "roundrect" if pin == 1 else "circle"
             extra = "\n\t\t\t(roundrect_rratio 0.25)" if pin == 1 else ""
             pads.append(
                 f"""\t\t(pad "{pin}" thru_hole {shape}
 \t\t\t(at {lx} {ly})
-\t\t\t(size 1.6 1.6)
-\t\t\t(drill 0.8)
+\t\t\t(size {PAD_DIA} {PAD_DIA})
+\t\t\t(drill {DRILL_DIA})
 \t\t\t(layers "*.Cu" "*.Mask")
 \t\t\t(net {net_i} "{sig}"){extra}
 \t\t)"""
             )
         body = "\n".join(pads)
-        return f"""\t(footprint "Package_DIP:DIP-20_W7.62mm"
+        return f"""\t(footprint "{FOOTPRINT}"
 \t\t(layer "F.Cu")
 \t\t(uuid {uuid_for(ref)})
 \t\t(at {origin[0]} {origin[1]})
 \t\t(property "Reference" "{ref}"
-\t\t\t(at 3.81 -2.5 0)
+\t\t\t(at {ROW / 2} -2.5 0)
 \t\t\t(layer "F.SilkS")
 \t\t\t(effects (font (size 1 1) (thickness 0.15)))
 \t\t)
 \t\t(property "Value" "{value}"
-\t\t\t(at 3.81 26 0)
+\t\t\t(at {ROW / 2} 26 0)
 \t\t\t(layer "F.Fab")
 \t\t\t(effects (font (size 1 1) (thickness 0.15)))
 \t\t)
@@ -306,14 +349,8 @@ def write_kicad_pcb(path: Path, rows: list[dict[str, str]]) -> None:
 {body}
 \t)"""
 
-    def uuid_for(ref: str) -> str:
-        # Stable fake UUIDs for KiCad
-        base = {"J1": "aaaaaaaa-bbbb-cccc-ddd1-000000000001", "U1": "aaaaaaaa-bbbb-cccc-ddd1-000000000002"}
-        return base[ref]
-
-    # Tracks
     tracks = []
-    for row in rows:
+    for row in pin_rows:
         mcu = int(row["mcu_pin_attiny2313a"])
         board = int(row["board_u1_pad"])
         net_i = signal_to_net[row["signal"]]
@@ -335,7 +372,7 @@ def write_kicad_pcb(path: Path, rows: list[dict[str, str]]) -> None:
 \t(generator "ResumeCard adapter generator")
 \t(generator_version "1.0")
 \t(general
-\t\t(thickness 1.6)
+\t\t(thickness {BOARD_THICKNESS})
 \t\t(legacy_teardrops no)
 \t)
 \t(paper "A4")
@@ -424,15 +461,12 @@ def write_kicad_pcb(path: Path, rows: list[dict[str, str]]) -> None:
     path.write_text(content)
 
 
-def write_kicad_sch(path: Path, rows: list[dict[str, str]]) -> None:
-    # Minimal schematic as documentation-friendly hierarchical notes via symbols as boxes is heavy;
-    # emit a simple KiCad schematic with two connectors and labeled wires using hierarchical labels style.
-    # For practicality, write a KiCad 8 schematic with no library deps: use graphical text + net labels only.
+def write_kicad_sch(path: Path, pin_rows: list[dict]) -> None:
     texts = [
         "ResumeCard MCU Adapter",
         "J1 = board U1 pin order (shifted)",
         "U1 = ATtiny2313A datasheet pin order",
-        "See pin_map.csv for connections",
+        "Pin map: adapter/scripts/generate_adapter.py (PIN_MAP)",
     ]
     y = 25.4
     elems = []
@@ -447,7 +481,7 @@ def write_kicad_sch(path: Path, rows: list[dict[str, str]]) -> None:
         y += 5.08
 
     y = 55.0
-    for row in rows:
+    for row in pin_rows:
         line = (
             f'{row["signal"]}: MCU pin {row["mcu_pin_attiny2313a"]} '
             f'({row["mcu_pin_name"]}) <-> Board pad {row["board_u1_pad"]} ({row["board_net"]})'
@@ -514,23 +548,118 @@ def write_kicad_pro(path: Path) -> None:
     )
 
 
+def write_pin_map_csv(path: Path) -> None:
+    """Export-only table (edit PIN_MAP in this .py file, not the CSV)."""
+    lines = ["signal,mcu_pin_attiny2313a,board_u1_pad,mcu_pin_name,board_net"]
+    for signal, mcu, board, mcu_name, board_net in PIN_MAP:
+        lines.append(f"{signal},{mcu},{board},{mcu_name},{board_net}")
+    path.write_text("\n".join(lines) + "\n")
+
+
+def short_label(name: str) -> str:
+    name = name.replace("PA2/~RESET", "RESET").replace("~RESET", "RESET")
+    if "/" in name:
+        parts = name.split("/")
+        for p in parts:
+            if p in {"RESET", "RXD", "TXD", "MOSI", "MISO", "SCK", "GND", "VCC"}:
+                return p
+        return parts[0]
+    return name
+
+
+def write_pinout_compare(path: Path) -> None:
+    """Side-by-side wrong-board vs correct-2313A DIP pinout SVG."""
+    pitch, row, pad_w, pad_h, body_w = 28, 90, 52, 20, 70
+    left_x, right_x, top_y = 80, 420, 110
+
+    def dip_xy(pin: int, origin_x: float) -> tuple[float, float]:
+        if pin <= 10:
+            return origin_x, top_y + (pin - 1) * pitch
+        return origin_x + body_w + row, top_y + (20 - pin) * pitch
+
+    board_by_pad = {board: (signal, mcu_name) for signal, _m, board, mcu_name, _n in PIN_MAP}
+    mcu_by_pin = {mcu: (signal, mcu_name) for signal, mcu, _b, mcu_name, _n in PIN_MAP}
+
+    # Wrong seating: datasheet pin N lands on board pad N (but nets expect shifted pads)
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">',
+        "<style>text{font-family:monospace;fill:#222}.title{font-size:18px;font-weight:700}"
+        ".sub{font-size:12px}.pin{font-size:10px}.pad{stroke:#333;stroke-width:1}</style>",
+        '<text class="title" x="360" y="36" text-anchor="middle">ResumeCard U1 vs ATtiny2313A</text>',
+        '<text class="sub" x="200" y="70" text-anchor="middle">Wrong: 2313A seated as board pad #</text>',
+        '<text class="sub" x="540" y="70" text-anchor="middle">Correct: datasheet pinout (adapter MCU side)</text>',
+    ]
+
+    def draw_dip(origin_x: float, labels: dict[int, str], fill: str) -> None:
+        # body
+        x0 = origin_x + pad_w / 2
+        parts.append(
+            f'<rect x="{x0:.1f}" y="{top_y - 10:.1f}" width="{body_w}" height="{9 * pitch + 20}" '
+            f'rx="4" fill="#f5f5f5" stroke="#333"/>'
+        )
+        # notch
+        parts.append(
+            f'<path d="M {x0 + body_w / 2 - 10:.1f} {top_y - 10:.1f} '
+            f"A 10 10 0 0 0 {x0 + body_w / 2 + 10:.1f} {top_y - 10:.1f}\" "
+            f'fill="#ddd" stroke="#333"/>'
+        )
+        for pin in range(1, 21):
+            cx, cy = dip_xy(pin, origin_x)
+            parts.append(
+                f'<rect class="pad" x="{cx - pad_w / 2:.1f}" y="{cy - pad_h / 2:.1f}" '
+                f'width="{pad_w}" height="{pad_h}" rx="3" fill="{fill}"/>'
+            )
+            label = labels.get(pin, str(pin))
+            parts.append(
+                f'<text class="pin" x="{cx:.1f}" y="{cy + 4:.1f}" text-anchor="middle">{pin} {label}</text>'
+            )
+
+    wrong_labels = {
+        pad: short_label(mcu_by_pin[pad][1]) if pad in mcu_by_pin else "?"
+        for pad in range(1, 21)
+    }
+    # Left diagram: what you get if you treat board pad numbers as datasheet pins
+    # Show board net names on pad numbers
+    board_labels = {
+        pad: short_label(board_by_pad[pad][0]) if pad in board_by_pad else "?"
+        for pad in range(1, 21)
+    }
+    correct_labels = {
+        pin: short_label(mcu_by_pin[pin][1]) for pin in range(1, 21)
+    }
+
+    draw_dip(left_x, board_labels, "#f5c6cb")
+    draw_dip(right_x, correct_labels, "#c3e6cb")
+    parts.append(
+        '<text class="sub" x="360" y="700" text-anchor="middle">'
+        "Adapter remaps datasheet pins (right) onto board pad order (left)</text>"
+    )
+    parts.append("</svg>")
+    path.write_text("\n".join(parts) + "\n")
+
+
 def main() -> None:
-    rows = load_map()
-    assert len(rows) == 20
+    pin_rows = rows()
+    assert len(pin_rows) == 20
+    assert len({r["mcu_pin_attiny2313a"] for r in pin_rows}) == 20
+    assert len({r["board_u1_pad"] for r in pin_rows}) == 20
+
     PROD.mkdir(parents=True, exist_ok=True)
 
-    write_copper(PROD / "ResumeCard_MCU_Adapter-F_Cu.gtl", rows, "Copper,L1,Top", True)
-    write_copper(PROD / "ResumeCard_MCU_Adapter-B_Cu.gbl", rows, "Copper,L2,Bot", False)
+    write_copper(PROD / "ResumeCard_MCU_Adapter-F_Cu.gtl", pin_rows, "Copper,L1,Top", True)
+    write_copper(PROD / "ResumeCard_MCU_Adapter-B_Cu.gbl", pin_rows, "Copper,L2,Bot", False)
     write_mask(PROD / "ResumeCard_MCU_Adapter-F_Mask.gts", "Soldermask,Top")
     write_mask(PROD / "ResumeCard_MCU_Adapter-B_Mask.gbs", "Soldermask,Bot")
     write_silk(PROD / "ResumeCard_MCU_Adapter-F_Silkscreen.gto")
     write_edge(PROD / "ResumeCard_MCU_Adapter-Edge_Cuts.gm1")
     write_drill(PROD / "ResumeCard_MCU_Adapter-PTH.drl")
-    write_svg(ROOT / "preview.svg", rows)
+    write_svg(ROOT / "preview.svg", pin_rows)
+    write_pinout_compare(ROOT / "pinout_compare.svg")
+    write_pin_map_csv(ROOT / "pin_map.csv")
 
     write_kicad_pro(ROOT / "ResumeCard_MCU_Adapter.kicad_pro")
-    write_kicad_sch(ROOT / "ResumeCard_MCU_Adapter.kicad_sch", rows)
-    write_kicad_pcb(ROOT / "ResumeCard_MCU_Adapter.kicad_pcb", rows)
+    write_kicad_sch(ROOT / "ResumeCard_MCU_Adapter.kicad_sch", pin_rows)
+    write_kicad_pcb(ROOT / "ResumeCard_MCU_Adapter.kicad_pcb", pin_rows)
 
     zip_path = PROD / "ResumeCard_MCU_Adapter.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -541,6 +670,7 @@ def main() -> None:
     xmin, ymin, xmax, ymax = board_outline()
     print(f"Wrote adapter files to {ROOT}")
     print(f"Board size: {xmax - xmin:.2f} x {ymax - ymin:.2f} mm")
+    print(f"Nested columns X: {[BOARD_ORIGIN[0] + i * (ROW / 2) for i in range(4)]}")
     print(f"Fab zip: {zip_path}")
 
 

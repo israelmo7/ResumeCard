@@ -22,7 +22,7 @@ This adapter reconnects:
 | 18–19 (PB6–PB7) | 16–17 |
 | 20 (VCC) | 18 |
 
-Full table: [`pin_map.csv`](pin_map.csv).
+Full table: `PIN_MAP` in [`scripts/generate_adapter.py`](scripts/generate_adapter.py) (CSV is an export only).
 
 ## Board layout
 
@@ -65,9 +65,9 @@ Previews:
 - Adapter routing: [`preview.svg`](preview.svg)
 - Wrong vs correct DIP pinout: [`pinout_compare.svg`](pinout_compare.svg)
 
-**Before ordering:** open the Gerbers (or the KiCad PCB) in a viewer and confirm pad 1 notches, `VCC`/`GND`, and that `J_BOARD` pitch matches ResumeCard `U1`. These files were generated from `pin_map.csv` programmatically.
+**Before ordering:** open the Gerbers (or the KiCad PCB) in a viewer and confirm pad 1 notches, `VCC`/`GND`, and that `J_BOARD` pitch matches ResumeCard `U1`.
 
-Regenerate exports:
+**Single source of truth:** edit values only in [`scripts/generate_adapter.py`](scripts/generate_adapter.py) (`PIN_MAP`, `PITCH`, `ROW`, origins, pad/drill sizes), then regenerate:
 
 ```bash
 python3 adapter/scripts/generate_adapter.py
