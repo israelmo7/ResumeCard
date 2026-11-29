@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="720" viewBox="0 0 720 720">
+<style>text{font-family:monospace;fill:#222}.title{font-size:18px;font-weight:700}.sub{font-size:12px}.pin{font-size:10px}.pad{stroke:#333;stroke-width:1}</style>
+<text class="title" x="360" y="36" text-anchor="middle">ResumeCard U1 vs ATtiny2313A</text>
+<text class="sub" x="200" y="70" text-anchor="middle">Wrong: 2313A seated as board pad #</text>
+<text class="sub" x="540" y="70" text-anchor="middle">Correct: datasheet pinout (adapter MCU side)</text>
+<rect x="106.0" y="100.0" width="70" height="272" rx="4" fill="#f5f5f5" stroke="#333"/>
+<path d="M 131.0 100.0 A 10 10 0 0 0 151.0 100.0" fill="#ddd" stroke="#333"/>
+<rect class="pad" x="54.0" y="100.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="114.0" text-anchor="middle">1 TXD</text>
+<rect class="pad" x="54.0" y="128.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="142.0" text-anchor="middle">2 BTN</text>
+<rect class="pad" x="54.0" y="156.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="170.0" text-anchor="middle">3 DIN</text>
+<rect class="pad" x="54.0" y="184.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="198.0" text-anchor="middle">4 R1</text>
+<rect class="pad" x="54.0" y="212.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="226.0" text-anchor="middle">5 R2</text>
+<rect class="pad" x="54.0" y="240.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="254.0" text-anchor="middle">6 R3</text>
+<rect class="pad" x="54.0" y="268.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="282.0" text-anchor="middle">7 R4</text>
+<rect class="pad" x="54.0" y="296.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="310.0" text-anchor="middle">8 GND</text>
+<rect class="pad" x="54.0" y="324.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="338.0" text-anchor="middle">9 R5</text>
+<rect class="pad" x="54.0" y="352.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="80.0" y="366.0" text-anchor="middle">10 C5</text>
+<rect class="pad" x="214.0" y="352.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="366.0" text-anchor="middle">11 C4</text>
+<rect class="pad" x="214.0" y="324.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="338.0" text-anchor="middle">12 C3</text>
+<rect class="pad" x="214.0" y="296.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="310.0" text-anchor="middle">13 C2</text>
+<rect class="pad" x="214.0" y="268.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="282.0" text-anchor="middle">14 C1</text>
+<rect class="pad" x="214.0" y="240.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="254.0" text-anchor="middle">15 MOSI</text>
+<rect class="pad" x="214.0" y="212.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="226.0" text-anchor="middle">16 MISO</text>
+<rect class="pad" x="214.0" y="184.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="198.0" text-anchor="middle">17 SCK</text>
+<rect class="pad" x="214.0" y="156.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="170.0" text-anchor="middle">18 VCC</text>
+<rect class="pad" x="214.0" y="128.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="142.0" text-anchor="middle">19 RESET</text>
+<rect class="pad" x="214.0" y="100.0" width="52" height="20" rx="3" fill="#f5c6cb"/>
+<text class="pin" x="240.0" y="114.0" text-anchor="middle">20 RXD</text>
+<rect x="446.0" y="100.0" width="70" height="272" rx="4" fill="#f5f5f5" stroke="#333"/>
+<path d="M 471.0 100.0 A 10 10 0 0 0 491.0 100.0" fill="#ddd" stroke="#333"/>
+<rect class="pad" x="394.0" y="100.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="114.0" text-anchor="middle">1 RESET</text>
+<rect class="pad" x="394.0" y="128.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="142.0" text-anchor="middle">2 RXD</text>
+<rect class="pad" x="394.0" y="156.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="170.0" text-anchor="middle">3 TXD</text>
+<rect class="pad" x="394.0" y="184.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="198.0" text-anchor="middle">4 PA1</text>
+<rect class="pad" x="394.0" y="212.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="226.0" text-anchor="middle">5 PA0</text>
+<rect class="pad" x="394.0" y="240.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="254.0" text-anchor="middle">6 PD2</text>
+<rect class="pad" x="394.0" y="268.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="282.0" text-anchor="middle">7 PD3</text>
+<rect class="pad" x="394.0" y="296.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="310.0" text-anchor="middle">8 PD4</text>
+<rect class="pad" x="394.0" y="324.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="338.0" text-anchor="middle">9 PD5</text>
+<rect class="pad" x="394.0" y="352.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="420.0" y="366.0" text-anchor="middle">10 GND</text>
+<rect class="pad" x="554.0" y="352.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="366.0" text-anchor="middle">11 PD6</text>
+<rect class="pad" x="554.0" y="324.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="338.0" text-anchor="middle">12 PB0</text>
+<rect class="pad" x="554.0" y="296.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="310.0" text-anchor="middle">13 PB1</text>
+<rect class="pad" x="554.0" y="268.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="282.0" text-anchor="middle">14 PB2</text>
+<rect class="pad" x="554.0" y="240.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="254.0" text-anchor="middle">15 PB3</text>
+<rect class="pad" x="554.0" y="212.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="226.0" text-anchor="middle">16 PB4</text>
+<rect class="pad" x="554.0" y="184.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="198.0" text-anchor="middle">17 MOSI</text>
+<rect class="pad" x="554.0" y="156.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="170.0" text-anchor="middle">18 MISO</text>
+<rect class="pad" x="554.0" y="128.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="142.0" text-anchor="middle">19 SCK</text>
+<rect class="pad" x="554.0" y="100.0" width="52" height="20" rx="3" fill="#c3e6cb"/>
+<text class="pin" x="580.0" y="114.0" text-anchor="middle">20 VCC</text>
+<text class="sub" x="360" y="700" text-anchor="middle">Adapter remaps datasheet pins (right) onto board pad order (left)</text>
+</svg>
